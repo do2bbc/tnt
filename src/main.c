@@ -675,6 +675,9 @@ int main(int argc, char *argv[])
                   keyboard_server(&act_state,&ch);
               }
             }
+            else if (result <= 0 && errno != EAGAIN) {
+              frontend_exit(0);
+            }
 #ifdef TNT_SERIAL
             served = 1;
 #endif
@@ -803,6 +806,9 @@ int main(int argc, char *argv[])
                 keyboard_server(&act_state,&ch);
             }
             kbd_res = 0;
+          }
+          else if (result == 0 || (result < 0 && errno != EAGAIN)) {
+            frontend_exit(0);
           }
         }
 #endif
