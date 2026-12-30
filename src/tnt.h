@@ -12,6 +12,9 @@
    updated: Berndt Josef Wulf VK5ABN, 99/04/16
 */
 
+#ifndef TNT_H
+#define TNT_H
+
 #include <config.h>     /* Look for defined constants */
 
 #include <sys/types.h>
@@ -498,3 +501,5 @@ struct staterr {
 #endif
 
 #include <time.h>
+
+#endif
