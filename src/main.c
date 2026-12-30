@@ -429,6 +429,8 @@ int main(int argc, char *argv[])
       frontend_sockfd = -1;
       exit(1);
     }
+    if (!use_select)
+      fcntl(frontend_sockfd,F_SETFL,O_NONBLOCK);
 #endif
 #endif
     signal(SIGHUP, sighup);
