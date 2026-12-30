@@ -1762,8 +1762,8 @@ void cmd_display(int flag, int channel, char *buffer, int cr)
 #ifndef DPBOXT  
 void moni_display2(char *buffer, int attrib)
 {
-
-  gui_monitor_data(buffer, strlen(buffer), "header");
+  gui_monitor_data(buffer, strlen(buffer),
+                   attrib ? "header" : "payload");
   switch (attrib) {
     case 1: win_attrib(att_monitor,&monwin); break;
     case 2: win_attrib(att_monport1,&monwin); break;
@@ -1830,7 +1830,8 @@ static void gui_replay_window(struct window *win, int channel, int input)
       for (output = 0; output < used; output++)
         line[output] = source[output * 2 + 1];
       line[output++] = CR;
-      gui_monitor_data(line, output, "payload");
+      gui_monitor_data(line, output,
+                       source[0] == att_normal ? "payload" : "header");
     }
   }
 }
