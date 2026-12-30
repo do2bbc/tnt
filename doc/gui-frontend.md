@@ -19,6 +19,9 @@ Every request may contain an `id`. Results and errors echo it.
 {"type":"connect","id":3,"channel":1,"call":"DB0ABC"}
 {"type":"disconnect","id":4,"channel":1}
 {"type":"send","id":5,"channel":1,"data":"Hello\r"}
+{"type":"select","id":6,"channel":2}
+{"type":"mode","id":7,"mode":"monitor"}
+{"type":"command","id":8,"data":"VERSION"}
 ```
 
 `channel` is zero-based and must be smaller than `tnc_channels`. `send` is
@@ -48,17 +51,26 @@ After the handshake, TNT immediately emits a snapshot:
 ```
 
 Connection-state changes produce `channel` messages. Received traffic produces
-`data` messages:
+`data` messages, locally entered traffic produces `input` messages, and the
+normal AX.25 monitor stream produces `monitor` messages:
 
 ```json
 {"type":"channel","channel":{"id":1,"state":"connected","call":"DB0ABC",...}}
 {"type":"data","channel":1,"data":"received text\r"}
+{"type":"input","channel":1,"data":"sent text\r"}
+{"type":"monitor","data":"1: DB0ABC > DB0XYZ ctl SABM"}
 ```
 
-Requests receive either `result` or `error` messages. Protocol version 1 is
-intentionally focused on channel operation. File transfers, mailbox screens,
-monitor mode and the remaining legacy commands continue to use `tntc` until
-they are represented as structured operations in later protocol versions.
+On connect, TNT replays the retained input, output and monitor window buffers
+before continuing with live events. Clients should therefore build independent
+backscroll buffers for each channel and for the monitor.
+
+`select` is the structured equivalent of pressing a channel key. `mode` switches
+the daemon into the traditional command or monitor view; `command` submits a
+line to the existing TNT command parser. Requests receive either `result` or
+`error` messages. Protocol version 1 is focused on channel and monitor
+operation. File transfers, mailbox screens and the remaining specialized legacy
+views continue to use `tntc` until later protocol versions.
 
 For network sockets, use a trusted network and protect access with firewall
 rules. Version 1 does not provide transport encryption or authentication.

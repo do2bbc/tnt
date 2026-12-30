@@ -1743,17 +1743,63 @@ void cmd_display(int flag, int channel, char *buffer, int cr)
 #ifndef DPBOXT  
 void moni_display2(char *buffer, int attrib)
 {
-	
+
+  gui_monitor_data(buffer, strlen(buffer));
   switch (attrib) {
     case 1: win_attrib(att_monitor,&monwin); break;
     case 2: win_attrib(att_monport1,&monwin); break;
     case 3: win_attrib(att_monport2,&monwin); break;
   }
+
   win_stringout(buffer,&monwin,0);
   if (attrib)
     win_attrib(att_normal,&monwin);
   win_charout(CR,&monwin,0);
   write_monfile(strlen(buffer),buffer,1);
+}
+
+static void gui_replay_window(struct window *win, int channel, int input)
+{
+  char line[MAXCOLS + 2];
+  int logical;
+
+  if (win->window_buffer == NULL)
+    return;
+  for (logical = 0; logical < win->num_lines; logical++) {
+    int physical = logical + win->line_offset;
+    char *source;
+    int used;
+    int output;
+
+    if (physical >= win->num_lines)
+      physical -= win->num_lines;
+    source = win->window_buffer + physical * 2 * MAXCOLS;
+    used = MAXCOLS;
+    while (used > 0 && source[(used - 1) * 2 + 1] == SPACE)
+      used--;
+    if (used == 0)
+      continue;
+    for (output = 0; output < used; output++)
+      line[output] = source[output * 2 + 1];
+    line[output++] = CR;
+    if (input)
+      gui_input_data(channel, line, output);
+    else if (channel >= 0)
+      gui_channel_data(channel, line, output);
+    else
+      gui_monitor_data(line, output);
+  }
+}
+
+void gui_replay_history(void)
+{
+  int channel;
+
+  for (channel = 0; channel < tnc_channels; channel++) {
+    gui_replay_window(&prewin[channel], channel, 1);
+    gui_replay_window(&textwin[channel], channel, 0);
+  }
+  gui_replay_window(&monwin, -1, 0);
 }
 
 int get_port(char *buffer)
@@ -1877,9 +1923,12 @@ void moni_display_len(int channel __attribute__((unused)), char *buffer)
     sprintf(bin_info, _("<%d byte binary data...>"), (*buffer + 1));
     win_textout_len(bin_info, strlen(bin_info), &monwin, 0);
     win_charout(CR, &monwin, 0);
+    gui_monitor_data(bin_info, strlen(bin_info));
   }
-  else
+  else {
     win_textout(buffer,&monwin,0);
+    gui_monitor_data(buffer + 1, (unsigned char)*buffer + 1);
+  }
   
   append_cr = 0;
   if (*(buffer + *buffer + 1) != CR) {
@@ -1898,6 +1947,7 @@ void moni_display_len2(char *buffer, int len)
   buffer2 = (char *)malloc(len+1);
   *buffer2 = (char)(len - 1);
   memcpy(buffer2 + 1,buffer,len);
+  gui_monitor_data(buffer, len);
   win_textout(buffer2,&monwin,0);
   append_cr = 0;
   if (*(buffer + len - 1) != CR) {

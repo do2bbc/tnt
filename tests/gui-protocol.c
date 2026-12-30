@@ -5,7 +5,13 @@
 #include "../src/tnt.h"
 
 int tnc_channels = 2;
+int act_channel = 1;
 struct channel_stat *ch_stat;
+
+void
+gui_replay_history(void)
+{
+}
 
 static char output[16384];
 static size_t output_length;
@@ -14,6 +20,39 @@ static char connect_call[257];
 static int queue_channel;
 static char queue_code;
 static char queue_data[257];
+static int selected_channel = -1;
+static int selected_mode;
+static char command_data[257];
+
+void
+sel_connect(int channel)
+{
+  selected_channel = channel;
+  act_channel = channel;
+}
+
+void
+sel_command(void)
+{
+  selected_mode = M_COMMAND;
+}
+
+void
+sel_monitor(void)
+{
+  selected_mode = M_MONITOR;
+}
+
+void
+cmd_input(int channel, int mode, char *str, int len, int flag)
+{
+  (void)channel;
+  (void)mode;
+  (void)flag;
+  assert((size_t)len < sizeof(command_data));
+  memcpy(command_data, str, len);
+  command_data[len] = '\0';
+}
 
 void
 write_frontend_packet(char *buffer, int length)
@@ -81,6 +120,7 @@ main(void)
   assert(strstr(output, "\"type\":\"snapshot\"") != NULL);
   assert(strstr(output, "\"id\":0,\"state\":\"disconnected\"") != NULL);
   assert(strstr(output, "\"call\":\"DB0TNT\"") != NULL);
+  assert(strstr(output, "\"active_channel\":1") != NULL);
 
   reset_output();
   receive("{\"type\":\"snapshot\",\"id\":7}");
@@ -115,8 +155,29 @@ main(void)
   assert(strcmp(queue_data, "D") == 0);
 
   reset_output();
+  receive("{\"type\":\"select\",\"id\":12,\"channel\":0}");
+  assert(selected_channel == 0);
+  assert(act_channel == 0);
+
+  reset_output();
+  receive("{\"type\":\"mode\",\"id\":13,\"mode\":\"monitor\"}");
+  assert(selected_mode == M_MONITOR);
+
+  reset_output();
+  receive("{\"type\":\"command\",\"id\":14,\"data\":\"VERSION\"}");
+  assert(strcmp(command_data, "VERSION") == 0);
+
+  reset_output();
   gui_channel_data(1, "\"line\"\r", 8);
   assert(strstr(output, "\"data\":\"\\\"line\\\"\\r\"") != NULL);
+
+  reset_output();
+  gui_monitor_data("1: DB0TNT > DO2BBC", 18);
+  assert(strstr(output, "\"type\":\"monitor\"") != NULL);
+
+  reset_output();
+  gui_input_data(1, "VERSION\r", 8);
+  assert(strstr(output, "\"type\":\"input\"") != NULL);
 
   gui_frontend_close();
   puts("gui protocol ok");

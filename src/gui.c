@@ -8,12 +8,18 @@
 #define GUI_MAX_MESSAGE 4096
 
 extern int tnc_channels;
+extern int act_channel;
 extern struct channel_stat *ch_stat;
 extern int queue_cmd_data(int channel, char code, int len, int flag,
                           char *data);
 extern void cmd_xconnect_ext(int par1, int par2, int par3, int channel,
                              int len, int mode, char *str);
+extern void sel_connect(int channel);
+extern void sel_command(void);
+extern void sel_monitor(void);
+extern void cmd_input(int channel, int mode, char *str, int len, int flag);
 extern void write_frontend_packet(char *buffer, int length);
+extern void gui_replay_history(void);
 
 static char input_buffer[GUI_MAX_MESSAGE];
 static int input_length;
@@ -322,7 +328,9 @@ gui_snapshot(long id)
       json_append(response, sizeof(response), &length, ",");
     gui_channel_response(response, sizeof(response), &length, channel);
   }
-  json_append(response, sizeof(response), &length, "]}");
+  json_append(response, sizeof(response), &length, "],\"active_channel\":");
+  json_append_number(response, sizeof(response), &length, act_channel);
+  json_append(response, sizeof(response), &length, "}");
   gui_send(response);
 }
 
@@ -369,10 +377,50 @@ gui_process_message(const char *message)
     }
     gui_result(id, "ready");
     gui_snapshot(0);
+    gui_replay_history();
     return;
   }
   if (strcmp(type, "snapshot") == 0) {
     gui_snapshot(id);
+    return;
+  }
+  if (strcmp(type, "select") == 0) {
+    if (!json_get_integer(message, "channel", &channel) ||
+        !gui_valid_channel(channel)) {
+      gui_error(id, "invalid channel");
+      return;
+    }
+    sel_connect(channel);
+    gui_result(id, "selected");
+    return;
+  }
+  if (strcmp(type, "mode") == 0) {
+    char mode[16];
+
+    if (!json_get_string(message, "mode", mode, sizeof(mode))) {
+      gui_error(id, "mode requires a string");
+      return;
+    }
+    if (strcmp(type, "command") == 0) {
+      char command[2048];
+
+      if (!json_get_string(message, "data", command, sizeof(command))) {
+        gui_error(id, "command requires string data");
+        return;
+      }
+      cmd_input(act_channel, M_COMMAND, command, strlen(command), 0);
+      gui_result(id, "accepted");
+      return;
+    }
+    if (strcmp(mode, "monitor") == 0)
+      sel_monitor();
+    else if (strcmp(mode, "command") == 0)
+      sel_command();
+    else {
+      gui_error(id, "unknown mode");
+      return;
+    }
+    gui_result(id, "selected");
     return;
   }
   if (!json_get_integer(message, "channel", &channel) ||
@@ -483,6 +531,34 @@ gui_channel_data(int channel, const char *data, int length)
 
   json_append(event, sizeof(event), &output_length,
               "{\"type\":\"data\",\"channel\":");
+  json_append_number(event, sizeof(event), &output_length, channel);
+  json_append(event, sizeof(event), &output_length, ",\"data\":");
+  json_append_string(event, sizeof(event), &output_length, data, length);
+  json_append(event, sizeof(event), &output_length, "}");
+  gui_send(event);
+}
+
+void
+gui_monitor_data(const char *data, int length)
+{
+  char event[GUI_MAX_MESSAGE];
+  size_t output_length = 0;
+
+  json_append(event, sizeof(event), &output_length,
+              "{\"type\":\"monitor\",\"data\":");
+  json_append_string(event, sizeof(event), &output_length, data, length);
+  json_append(event, sizeof(event), &output_length, "}");
+  gui_send(event);
+}
+
+void
+gui_input_data(int channel, const char *data, int length)
+{
+  char event[GUI_MAX_MESSAGE];
+  size_t output_length = 0;
+
+  json_append(event, sizeof(event), &output_length,
+              "{\"type\":\"input\",\"channel\":");
   json_append_number(event, sizeof(event), &output_length, channel);
   json_append(event, sizeof(event), &output_length, ",\"data\":");
   json_append_string(event, sizeof(event), &output_length, data, length);
