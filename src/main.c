@@ -337,6 +337,7 @@ int main(int argc, char *argv[])
   tnt_daemon = 0;
 #ifndef DPBOXT
   frontend_active = 0;
+  frontend_sockfd = -1;
 #endif
   terminated = 0;
   
@@ -401,6 +402,34 @@ int main(int argc, char *argv[])
       free_all();
       exit(1);
     }
+#ifdef USE_IFACE
+    saddr = (struct sockaddr *) build_sockaddr(frontend_socket,&servlen);
+    if (saddr == NULL) {
+      fprintf(stderr, _("ERROR: invalid definition of frontend socket\n"));
+      exit(1);
+    }
+    if ((frontend_sockfd = socket(saddr->sa_family,SOCK_STREAM,0)) < 0) {
+      perror(_("ERROR: Can't open stream socket"));
+      exit(1);
+    }
+    switch (saddr->sa_family) {
+    case AF_UNIX:
+      unlink(saddr->sa_data);
+      break;
+    case AF_INET:
+      arg = 1;
+      setsockopt(frontend_sockfd, SOL_SOCKET, SO_REUSEADDR,
+                 (char *)&arg, sizeof(arg));
+      break;
+    }
+    if (bind(frontend_sockfd,saddr,servlen) < 0 ||
+        listen(frontend_sockfd,5) < 0) {
+      perror(_("ERROR: Can't bind frontend socket"));
+      close(frontend_sockfd);
+      frontend_sockfd = -1;
+      exit(1);
+    }
+#endif
 #endif
     signal(SIGHUP, sighup);
     signal(SIGTSTP, SIG_IGN);
@@ -568,11 +597,10 @@ int main(int argc, char *argv[])
         max_fd = 1;
       }
 #ifndef DPBOXT
-      else {
-        if (frontend_active) {
-          FD_SET(frontend_fd,&fdmask);
+      if (frontend_active) {
+        FD_SET(frontend_fd,&fdmask);
+        if (frontend_fd >= max_fd)
           max_fd = frontend_fd + 1;
-        }
       }
 #endif
       if (ax25k_active) {
@@ -629,9 +657,8 @@ int main(int argc, char *argv[])
 #endif
         }
       }
-      else {
 #ifndef DPBOXT
-        if (frontend_active) {
+      if (frontend_active) {
           if (FD_ISSET(frontend_fd,&fdmask)) {
             result = read(frontend_fd,&ch,1);
             if (result == 1) {
@@ -654,7 +681,7 @@ int main(int argc, char *argv[])
                     gui_frontend_start();
                     fr_error = 0;
                   }
-                  else if (parm == 3) {
+                  else if (tnt_daemon && parm == 3) {
                     if (!term_init(fr_con,fr_lines,fr_cols)) {
                       frontend_active = 1;
                       init_fr_buffer();
@@ -682,9 +709,8 @@ int main(int argc, char *argv[])
             served = 1;
 #endif
           }
-        }
-#endif
       }
+#endif
       if (ax25k_active) {
 #ifdef USE_AX25K
         if (!ax25k_receive(&fdmask)) {
@@ -761,9 +787,8 @@ int main(int argc, char *argv[])
           kbd_res = 0;
         }
       }
-      else {
 #ifndef DPBOXT
-        if (frontend_active) {
+      if (frontend_active) {
           result = read(frontend_fd,&ch,1);
           if (result == 1) {
             if (frontend_active == 2) {
@@ -785,7 +810,7 @@ int main(int argc, char *argv[])
                   gui_frontend_start();
                   fr_error = 0;
                 }
-                else if (parm == 3) {
+                else if (tnt_daemon && parm == 3) {
                   if (!term_init(fr_con,fr_lines,fr_cols)) {
                     frontend_active = 1;
                     init_fr_buffer();
@@ -810,9 +835,8 @@ int main(int argc, char *argv[])
           else if (result == 0 || (result < 0 && errno != EAGAIN)) {
             frontend_exit(0);
           }
-        }
-#endif
       }
+#endif
       shell_res = shell_receive(&dummy_mask);
 #ifdef USE_IFACE
       iface_res = iface_receive(&dummy_mask);
@@ -882,12 +906,12 @@ int main(int argc, char *argv[])
 #ifndef DPBOXT
   exit_proc();
 #endif
-  if (tnt_daemon) {
 #ifndef DPBOXT
 #ifdef USE_IFACE
-    if (frontend_active) {
-      frontend_exit(1);
-    }
+  if (frontend_active) {
+    frontend_exit(tnt_daemon);
+  }
+  if (frontend_sockfd >= 0)
     close(frontend_sockfd);
 /*
     strcpy(serv_addr.sun_path,frontend_socket);
@@ -895,8 +919,7 @@ int main(int argc, char *argv[])
 */
 #endif
 #endif
-  }
-  else {
+  if (!tnt_daemon) {
     term_exit();
   }
   if (ax25k_active) {

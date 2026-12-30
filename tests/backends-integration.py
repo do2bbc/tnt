@@ -1,5 +1,6 @@
 import errno
 import fcntl
+import json
 import os
 from pathlib import Path
 import pty
@@ -184,6 +185,20 @@ def run(source, build, disconnect=False, scrollback_wakeup=False,
             os.close(slave)
             slave = -1
             deadline = time.monotonic() + 20
+            frontend_path = root / "tntsock"
+            while time.monotonic() < deadline and not frontend_path.exists():
+                time.sleep(0.05)
+            assert frontend_path.exists(), "Interactive TNT did not open GUI frontend"
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as frontend:
+                frontend.settimeout(5)
+                frontend.connect(str(frontend_path))
+                frontend.sendall(b"TNTGUI 1\n")
+                with frontend.makefile("rb") as stream:
+                    snapshot = json.loads(stream.readline())
+            assert snapshot["type"] == "snapshot", snapshot
+            assert snapshot["protocol"] == 1, snapshot
+            assert len(snapshot["channels"]) == 21, snapshot
+            assert process.poll() is None, "GUI disconnect stopped terminal TNT"
             while time.monotonic() < deadline and process.poll() is None:
                 if select.select([master], [], [], 0.1)[0]:
                     try:

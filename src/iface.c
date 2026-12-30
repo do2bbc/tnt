@@ -1326,7 +1326,7 @@ void iface_fdset(int *max_fd, fd_set *fdmask)
     }
   }
 #ifndef DPBOXT
-  if (tnt_daemon && !frontend_active) {
+  if (frontend_sockfd >= 0 && !frontend_active) {
     FD_SET(frontend_sockfd,fdmask);
     if (frontend_sockfd > ((*max_fd) - 1)) {
       *max_fd = frontend_sockfd + 1;
@@ -1357,7 +1357,7 @@ int iface_receive(fd_set *fdmask)
     }
   }
 #ifndef DPBOXT
-  if (tnt_daemon && !frontend_active) {
+  if (frontend_sockfd >= 0 && !frontend_active) {
     if (use_select) {
       if (FD_ISSET(frontend_sockfd,fdmask)) {
         clilen = sizeof(cli_addr);

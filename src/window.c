@@ -1192,15 +1192,18 @@ void beep(void)
 void frontend_exit(int deact)
 {
   int i;
+  int gui_attached = frontend_active == 3 && !tnt_daemon;
 
   if (frontend_active == 3)
     gui_frontend_close();
-  for (i = 0; i < 5; i++) {
-    if (real_info[i].win != NULL)
-      real_info[i].win->real = -1;
-    real_info[i].win = NULL;
+  if (!gui_attached) {
+    for (i = 0; i < 5; i++) {
+      if (real_info[i].win != NULL)
+        real_info[i].win->real = -1;
+      real_info[i].win = NULL;
+    }
   }
-  if (deact) {
+  if (deact && !gui_attached) {
     phy_clrscr();
     phy_scrnor();
     phy_treset();
@@ -1209,7 +1212,8 @@ void frontend_exit(int deact)
   del_fr_buffer();
   frontend_active = 0;
   close(frontend_fd);
-  term_exit();
+  if (tnt_daemon)
+    term_exit();
 }
 
 void window_init(void)

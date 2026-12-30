@@ -1,9 +1,12 @@
 # Native GUI frontend protocol
 
 TNT 2.0 exposes a structured frontend protocol for native clients on the same
-socket configured by `frontend_socket`. It is selected with the handshake
-`TNTGUI 1\n`; the existing `tntc` handshake and terminal stream remain
-unchanged.
+socket configured by `frontend_socket`. It is available both while TNT runs as
+the foreground terminal and while TNT runs with `-d`. It is selected with the
+handshake `TNTGUI 1\n`; the existing `tntc` daemon handshake and terminal
+stream remain unchanged. In foreground mode, only the structured `TNTGUI`
+handshake is accepted on the frontend socket so a second terminal client
+cannot replace TNT's local terminal state.
 
 Messages are newline-delimited UTF-8 JSON objects. The server accepts a
 maximum of 4095 bytes per request and closes neither the daemon nor the
