@@ -621,7 +621,7 @@ gui_monitor_data(const char *data, int length, const char *role)
   int payload_length = length;
 
   tagged[0] = '\0';
-  if (backend_enabled() &&
+  if (strcmp(role, "header") == 0 && backend_enabled() &&
       strncmp(data, "[CB] ", 5) != 0 &&
       strncmp(data, "[HAM] ", 6) != 0) {
     int prefix_length = snprintf(tagged, sizeof(tagged), "[%s] ",
@@ -639,6 +639,11 @@ gui_monitor_data(const char *data, int length, const char *role)
                      payload, payload_length);
   json_append(event, sizeof(event), &output_length, ",\"role\":");
   json_append_string(event, sizeof(event), &output_length, role, -1);
+  if (backend_enabled()) {
+    json_append(event, sizeof(event), &output_length, ",\"backend\":");
+    json_append_string(event, sizeof(event), &output_length,
+                       backend_names[backend_current()], -1);
+  }
   json_append(event, sizeof(event), &output_length, "}");
   gui_send(event);
 }

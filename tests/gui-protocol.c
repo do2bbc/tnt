@@ -234,6 +234,13 @@ main(void)
   gui_monitor_data("1: DB0TNT > DO2BBC", 18, "header");
   assert(strstr(output, "\"type\":\"monitor\"") != NULL);
   assert(strstr(output, "\"role\":\"header\"") != NULL);
+  assert(strstr(output, "\"backend\":\"CB\"") != NULL);
+
+  reset_output();
+  gui_monitor_data("payload", 7, "payload");
+  assert(strstr(output, "\"data\":\"payload\"") != NULL);
+  assert(strstr(output, "\"role\":\"payload\"") != NULL);
+  assert(strstr(output, "\"data\":\"[CB] payload\"") == NULL);
   assert(strstr(output, "\"data\":\"[CB] 1: DB0TNT > DO2BBC\"") != NULL);
 
   reset_output();
