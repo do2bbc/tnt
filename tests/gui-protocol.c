@@ -234,6 +234,10 @@ main(void)
   gui_input_data(1, "VERSION\r", 8);
   assert(strstr(output, "\"type\":\"input\"") != NULL);
 
+  reset_output();
+  gui_channel_data(1, "M\xfcnchen\r", 9);
+  assert(strstr(output, "\"data\":\"M\\u00fcnchen\\r\"") != NULL);
+
   gui_frontend_close();
   puts("gui protocol ok");
   return 0;

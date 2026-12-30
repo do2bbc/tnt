@@ -90,6 +90,10 @@ json_append_string(char *buffer, size_t capacity, size_t *length,
         snprintf(escaped, sizeof(escaped), "\\u%04x", ch);
         value = escaped;
       }
+      else if (ch >= 0x80) {
+        snprintf(escaped, sizeof(escaped), "\\u%04x", ch);
+        value = escaped;
+      }
       break;
     }
     if (value != NULL) {
