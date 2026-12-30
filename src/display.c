@@ -1097,6 +1097,8 @@ void statlin_update(void)
 }
 
 #ifndef DPBOXT
+void gui_switch_backend(void);
+
 void statlin_mouse(unsigned int button, unsigned int column, unsigned int row)
 {
   int channel;
@@ -1107,31 +1109,46 @@ void statlin_mouse(unsigned int button, unsigned int column, unsigned int row)
     window_mouse_scroll(button, (int)row - 1);
     return;
   }
+
   if (button != 0 || !window_on_row(&statlin, (int)row - 1))
     return;
   if ((int)column - 1 >= backend_button_start &&
       (int)column - 1 < backend_button_end) {
-    int current = act_channel ? backend_channel_index(act_channel) : backend_monitor;
-    int target = 1 - current;
-    int local = act_channel - (current ? backend_primary_channels : 0);
-    int count = target ? backend2_channels : backend_primary_channels;
-    if (local < 1 || local > count) local = 1;
-    channel = local + (target ? backend_primary_channels : 0);
-    backend_monitor = target;
-    ch_stat[0].pause_flag = 0;
-    chan_flag = 0;
-    stat_display(0);
-    if (act_mode == M_COMMAND || act_mode == M_MONITOR)
-      act_channel = channel;
-    else
-      sel_connect(channel);
-    statlin_update();
+    gui_switch_backend();
     return;
   }
   channel = channel_at_column[column - 1];
   if (channel < 0 || channel >= tnc_channels) return;
   chan_flag = 0;
   sel_connect(channel);
+  statlin_update();
+}
+
+void gui_switch_backend(void)
+{
+  int current;
+  int target;
+  int local;
+  int count;
+  int channel;
+
+  if (!backend_enabled())
+    return;
+  current = act_channel ? backend_channel_index(act_channel) : backend_monitor;
+  target = 1 - current;
+  local = act_channel - (current ? backend_primary_channels : 0);
+  count = target ? backend2_channels : backend_primary_channels;
+  if (local < 1 || local > count)
+    local = 1;
+  channel = local + (target ? backend_primary_channels : 0);
+  backend_monitor = target;
+  ch_stat[0].pause_flag = 0;
+  chan_flag = 0;
+  stat_display(0);
+  if (act_mode == M_COMMAND || act_mode == M_MONITOR)
+    act_channel = channel;
+  else
+    sel_connect(channel);
   statlin_update();
 }
 

@@ -18,6 +18,12 @@ extern void sel_connect(int channel);
 extern void sel_command(void);
 extern void sel_monitor(void);
 extern void cmd_input(int channel, int mode, char *str, int len, int flag);
+extern void keyboard_server(int *state, char *ch);
+extern void gui_switch_backend(void);
+extern int act_state;
+extern int backend_enabled(void);
+extern const char *backend_channel_name(int channel);
+extern int input_linelen;
 extern void write_frontend_packet(char *buffer, int length);
 extern void gui_replay_history(void);
 
@@ -330,6 +336,11 @@ gui_snapshot(long id)
   }
   json_append(response, sizeof(response), &length, "],\"active_channel\":");
   json_append_number(response, sizeof(response), &length, act_channel);
+  json_append(response, sizeof(response), &length, ",\"backend\":");
+  json_append_string(response, sizeof(response), &length,
+                     backend_enabled() ? backend_channel_name(act_channel) : "", -1);
+  json_append(response, sizeof(response), &length, ",\"input_length\":");
+  json_append_number(response, sizeof(response), &length, input_linelen);
   json_append(response, sizeof(response), &length, "}");
   gui_send(response);
 }
@@ -401,6 +412,16 @@ gui_process_message(const char *message)
       gui_error(id, "mode requires a string");
       return;
     }
+    if (strcmp(type, "backend") == 0) {
+      if (!backend_enabled()) {
+        gui_error(id, "dual backend is not configured");
+        return;
+      }
+      gui_switch_backend();
+      gui_result(id, "switched");
+      gui_snapshot(0);
+      return;
+    }
     if (strcmp(type, "command") == 0) {
       char command[2048];
 
@@ -426,6 +447,24 @@ gui_process_message(const char *message)
   if (!json_get_integer(message, "channel", &channel) ||
       !gui_valid_channel(channel)) {
     gui_error(id, "invalid channel");
+    return;
+  }
+  if (strcmp(type, "input") == 0) {
+    int i;
+
+    if (!json_get_string(message, "data", data, sizeof(data))) {
+      gui_error(id, "input requires string data");
+      return;
+    }
+    sel_connect(channel);
+    for (i = 0; data[i] != '\0'; i++)
+      keyboard_server(&act_state, data + i);
+    {
+      char newline = LF;
+
+      keyboard_server(&act_state, &newline);
+    }
+    gui_result(id, "accepted");
     return;
   }
   if (strcmp(type, "connect") == 0) {

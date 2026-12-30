@@ -728,6 +728,7 @@ static int chan_flag, chan_val1, resync, tnc_busy, bl_mode, selected_channel;
 static int tnc_channels = 21;
 static int xconnect_active(int channel) { (void)channel; return 0; }
 static int extcomp_active(int screen) { (void)screen; return 0; }
+void gui_switch_backend(void);
 static void sel_connect(int channel) { selected_channel = channel; }
 static void stat_display(int channel) { assert(channel == 0); }
 static void strip_call_log(char *str, int channel)
@@ -739,7 +740,7 @@ EOF
 for signature in 'static void append_char(' 'static void append_spaces(' \
                  'static void append_limited(' 'void stat_display_org(' \
                  'void stat_display_alt(' 'void statlin_update(' \
-                 'void statlin_mouse('; do
+                 'void statlin_mouse(' 'void gui_switch_backend('; do
   awk -v signature="$signature" '
     index($0, signature) == 1 && $0 !~ /;[ \t]*$/ { found = 1 }
     found { print }

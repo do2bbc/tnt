@@ -19,9 +19,11 @@ Every request may contain an `id`. Results and errors echo it.
 {"type":"connect","id":3,"channel":1,"call":"DB0ABC"}
 {"type":"disconnect","id":4,"channel":1}
 {"type":"send","id":5,"channel":1,"data":"Hello\r"}
+{"type":"input","id":6,"channel":1,"data":"Hello"}
 {"type":"select","id":6,"channel":2}
 {"type":"mode","id":7,"mode":"monitor"}
 {"type":"command","id":8,"data":"VERSION"}
+{"type":"backend","id":9}
 ```
 
 `channel` is zero-based and must be smaller than `tnc_channels`. `send` is
@@ -70,7 +72,11 @@ the daemon into the traditional command or monitor view; `command` submits a
 line to the existing TNT command parser. Requests receive either `result` or
 `error` messages. Protocol version 1 is focused on channel and monitor
 operation. File transfers, mailbox screens and the remaining specialized legacy
-views continue to use `tntc` until later protocol versions.
+views continue to use `tntc` until later protocol versions. `input` is the
+native typeahead-buffer path: TNT feeds every character through the same
+prewrite editor used by its terminal client and submits on a synthetic newline.
+The `backend` request performs the same switch as the `[AFU]`/`[CB]` status-bar
+button in TNT.
 
 For network sockets, use a trusted network and protect access with firewall
 rules. Version 1 does not provide transport encryption or authentication.

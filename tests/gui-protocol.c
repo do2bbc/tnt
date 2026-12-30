@@ -6,6 +6,8 @@
 
 int tnc_channels = 2;
 int act_channel = 1;
+int act_state = 1;
+int input_linelen = 80;
 struct channel_stat *ch_stat;
 
 void
@@ -23,6 +25,36 @@ static char queue_data[257];
 static int selected_channel = -1;
 static int selected_mode;
 static char command_data[257];
+static char typed_data[257];
+static int typed_length;
+static int backend_switches;
+
+int
+backend_enabled(void)
+{
+  return 1;
+}
+
+const char *
+backend_channel_name(int channel)
+{
+  (void)channel;
+  return "CB";
+}
+
+void
+gui_switch_backend(void)
+{
+  backend_switches++;
+}
+
+void
+keyboard_server(int *state, char *ch)
+{
+  (void)state;
+  assert(typed_length + 1 < (int)sizeof(typed_data));
+  typed_data[typed_length++] = *ch;
+}
 
 void
 sel_connect(int channel)
@@ -166,6 +198,16 @@ main(void)
   reset_output();
   receive("{\"type\":\"command\",\"id\":14,\"data\":\"VERSION\"}");
   assert(strcmp(command_data, "VERSION") == 0);
+
+  reset_output();
+  typed_length = 0;
+  receive("{\"type\":\"input\",\"id\":15,\"channel\":1,\"data\":\"hello\"}");
+  typed_data[typed_length] = '\0';
+  assert(strcmp(typed_data, "hello\n") == 0);
+
+  reset_output();
+  receive("{\"type\":\"backend\",\"id\":16}");
+  assert(backend_switches == 1);
 
   reset_output();
   gui_channel_data(1, "\"line\"\r", 8);
