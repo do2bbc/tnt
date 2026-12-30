@@ -525,6 +525,7 @@ gui_frontend_start(void)
     strcpy(last_call[channel], ch_stat[channel].call);
   }
   gui_snapshot(0);
+  gui_replay_history();
 }
 
 void

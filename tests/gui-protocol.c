@@ -8,11 +8,13 @@ int tnc_channels = 2;
 int act_channel = 1;
 int act_state = 1;
 int input_linelen = 80;
+static int replay_count;
 struct channel_stat *ch_stat;
 
 void
 gui_replay_history(void)
 {
+  replay_count++;
 }
 
 static char output[16384];
@@ -149,6 +151,7 @@ main(void)
   strcpy(ch_stat[1].call, "DB0TNT");
 
   gui_frontend_start();
+  assert(replay_count == 1);
   assert(strstr(output, "\"type\":\"snapshot\"") != NULL);
   assert(strstr(output, "\"id\":0,\"state\":\"disconnected\"") != NULL);
   assert(strstr(output, "\"call\":\"DB0TNT\"") != NULL);
