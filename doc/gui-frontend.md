@@ -46,7 +46,8 @@ After the handshake, TNT immediately emits a snapshot:
       "call": "",
       "mycall": "N0CALL",
       "received_frames": 0,
-      "sent_frames": 0
+      "sent_frames": 0,
+      "unread": false
     }
   ]
 }
@@ -63,7 +64,9 @@ normal AX.25 monitor stream produces `monitor` messages:
 {"type":"monitor","data":"1: DB0ABC > DB0XYZ ctl SABM"}
 ```
 
-On connect, TNT replays the retained input, output and monitor window buffers
+The GUI should display a connected channel's remote call in the channel strip.
+An unread channel uses uppercase until it is selected, matching TNT's
+`not_disp` behavior. On connect, TNT replays the retained input, output and monitor window buffers
 before continuing with live events. Clients should therefore build independent
 backscroll buffers for each channel and for the monitor.
 

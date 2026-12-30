@@ -30,6 +30,7 @@ extern void gui_replay_history(void);
 static char input_buffer[GUI_MAX_MESSAGE];
 static int input_length;
 static int last_connection_state[256];
+static int last_unread[256];
 static char last_call[256][257];
 
 static int
@@ -315,6 +316,9 @@ gui_channel_response(char *response, size_t capacity, size_t *length,
   json_append_number(response, capacity, length, channel_data->rcv_frms);
   json_append(response, capacity, length, ",\"sent_frames\":");
   json_append_number(response, capacity, length, channel_data->snd_frms);
+  json_append(response, capacity, length, ",\"unread\":");
+  json_append(response, capacity, length,
+              channel_data->not_disp ? "true" : "false");
   json_append(response, capacity, length, "}");
 }
 
@@ -517,6 +521,7 @@ gui_frontend_start(void)
   input_length = 0;
   for (channel = 0; channel < tnc_channels && channel < 256; channel++) {
     last_connection_state[channel] = ch_stat[channel].conn_state;
+    last_unread[channel] = ch_stat[channel].not_disp;
     strcpy(last_call[channel], ch_stat[channel].call);
   }
   gui_snapshot(0);
@@ -554,9 +559,11 @@ gui_frontend_tick(void)
 
   for (channel = 0; channel < tnc_channels && channel < 256; channel++) {
     if (last_connection_state[channel] != ch_stat[channel].conn_state ||
-        strcmp(last_call[channel], ch_stat[channel].call) != 0) {
+        strcmp(last_call[channel], ch_stat[channel].call) != 0 ||
+        last_unread[channel] != ch_stat[channel].not_disp) {
       gui_channel_state(channel);
       last_connection_state[channel] = ch_stat[channel].conn_state;
+      last_unread[channel] = ch_stat[channel].not_disp;
       strcpy(last_call[channel], ch_stat[channel].call);
     }
   }

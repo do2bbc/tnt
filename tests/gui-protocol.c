@@ -152,6 +152,7 @@ main(void)
   assert(strstr(output, "\"type\":\"snapshot\"") != NULL);
   assert(strstr(output, "\"id\":0,\"state\":\"disconnected\"") != NULL);
   assert(strstr(output, "\"call\":\"DB0TNT\"") != NULL);
+  assert(strstr(output, "\"unread\":false") != NULL);
   assert(strstr(output, "\"active_channel\":1") != NULL);
 
   reset_output();
