@@ -516,6 +516,17 @@ cat > "$tmp/resize.c" <<'EOF'
 #include <assert.h>
 #include <pty.h>
 
+void gui_frontend_close(void)
+{
+}
+
+void gui_channel_data(int channel, const char *data, int length)
+{
+  (void)channel;
+  (void)data;
+  (void)length;
+}
+
 char attc_normal, attc_statline, attc_monitor, attc_cstatline;
 char attc_controlchar, attc_remote, attc_special, attc_monport1, attc_monport2;
 char attm_normal, attm_statline, attm_monitor, attm_cstatline;

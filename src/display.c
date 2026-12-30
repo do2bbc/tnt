@@ -11,6 +11,7 @@
 */
 
 #include "tnt.h"
+#include "gui.h"
 #include "backend.h"
 #ifndef DPBOXT
 #include "xmon.h"
@@ -1443,6 +1444,7 @@ void data_display(int channel, char *buffer)
     newdata(channel);
   }
   write_file(channel,strlen(tmpstring),RX_RCV,tmpstring);
+  gui_channel_data(channel,tmpstring,strlen(tmpstring));
 }
 
 void rem_data_display(int channel, char *buffer)
@@ -1475,6 +1477,8 @@ void handle_display_buffer(int channel,char **hlpbuffer,int *len)
   int strlen;
   int len2;
   char *ptr;
+
+  gui_channel_data(channel,*hlpbuffer,*len);
 
 #ifdef USE_IFACE
   /* handling when iface is active */

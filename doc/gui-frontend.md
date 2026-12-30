@@ -1,0 +1,64 @@
+# Native GUI frontend protocol
+
+TNT 2.0 exposes a structured frontend protocol for native clients on the same
+socket configured by `frontend_socket`. It is selected with the handshake
+`TNTGUI 1\n`; the existing `tntc` handshake and terminal stream remain
+unchanged.
+
+Messages are newline-delimited UTF-8 JSON objects. The server accepts a
+maximum of 4095 bytes per request and closes neither the daemon nor the
+terminal frontend on malformed GUI requests.
+
+## Client requests
+
+Every request may contain an `id`. Results and errors echo it.
+
+```json
+{"type":"hello","id":1,"version":1}
+{"type":"snapshot","id":2}
+{"type":"connect","id":3,"channel":1,"call":"DB0ABC"}
+{"type":"disconnect","id":4,"channel":1}
+{"type":"send","id":5,"channel":1,"data":"Hello\r"}
+```
+
+`channel` is zero-based and must be smaller than `tnc_channels`. `send` is
+accepted only while the channel is connected. `connect` uses TNT's existing
+route expansion and connection machinery.
+
+## Server messages
+
+After the handshake, TNT immediately emits a snapshot:
+
+```json
+{
+  "type": "snapshot",
+  "id": 0,
+  "protocol": 1,
+  "channels": [
+    {
+      "id": 1,
+      "state": "disconnected",
+      "call": "",
+      "mycall": "N0CALL",
+      "received_frames": 0,
+      "sent_frames": 0
+    }
+  ]
+}
+```
+
+Connection-state changes produce `channel` messages. Received traffic produces
+`data` messages:
+
+```json
+{"type":"channel","channel":{"id":1,"state":"connected","call":"DB0ABC",...}}
+{"type":"data","channel":1,"data":"received text\r"}
+```
+
+Requests receive either `result` or `error` messages. Protocol version 1 is
+intentionally focused on channel operation. File transfers, mailbox screens,
+monitor mode and the remaining legacy commands continue to use `tntc` until
+they are represented as structured operations in later protocol versions.
+
+For network sockets, use a trusted network and protect access with firewall
+rules. Version 1 does not provide transport encryption or authentication.

@@ -94,6 +94,8 @@ selects an explicit file. TNTC uses its corresponding tntc.ini configuration.
 See BUILD.md for feature mappings from the old configure options, installation
 paths, strict compiler checks, tests and the current terminal behavior.
 Runtime documentation and translated help files are in doc/ and examples/.
+Native clients can use the versioned JSON frontend described in
+`doc/gui-frontend.md`; TNTC continues to use the historical terminal protocol.
 
 Dual-backend response delays
 ---------------------------

@@ -1,0 +1,10 @@
+#ifndef TNT_GUI_H
+#define TNT_GUI_H
+
+void gui_frontend_start(void);
+void gui_frontend_close(void);
+void gui_frontend_receive(char ch);
+void gui_frontend_tick(void);
+void gui_channel_data(int channel, const char *data, int length);
+
+#endif

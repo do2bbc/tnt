@@ -16,6 +16,7 @@
 #include "backend.h"
 #include "terminal.h"
 #include "ax25k.h"
+#include "gui.h"
 
 #ifdef TNT_SOUND
  #ifdef USE_AX25K
@@ -546,6 +547,8 @@ int main(int argc, char *argv[])
     iface_trying();
 #endif
     flush_frontend();
+    if (frontend_active == 3)
+      gui_frontend_tick();
     check_xmon_timeout();
     check_xconnect_timeout();
     yapp_timeout();
@@ -645,7 +648,13 @@ int main(int argc, char *argv[])
                 else {
                   parm = sscanf(frontend_para,"%s %d %d",
                                 fr_con,&fr_lines,&fr_cols);
-                  if (parm == 3) {
+                  if (strcmp(frontend_para,"TNTGUI 1") == 0) {
+                    frontend_active = 3;
+                    init_fr_buffer();
+                    gui_frontend_start();
+                    fr_error = 0;
+                  }
+                  else if (parm == 3) {
                     if (!term_init(fr_con,fr_lines,fr_cols)) {
                       frontend_active = 1;
                       init_fr_buffer();
@@ -660,7 +669,10 @@ int main(int argc, char *argv[])
                 }
               }
               else {
-                keyboard_server(&act_state,&ch);
+                if (frontend_active == 3)
+                  gui_frontend_receive(ch);
+                else
+                  keyboard_server(&act_state,&ch);
               }
             }
 #ifdef TNT_SERIAL
@@ -764,7 +776,13 @@ int main(int argc, char *argv[])
               else {
                 parm = sscanf(frontend_para,"%s %d %d",
                               fr_con,&fr_lines,&fr_cols);
-                if (parm == 3) {
+                if (strcmp(frontend_para,"TNTGUI 1") == 0) {
+                  frontend_active = 3;
+                  init_fr_buffer();
+                  gui_frontend_start();
+                  fr_error = 0;
+                }
+                else if (parm == 3) {
                   if (!term_init(fr_con,fr_lines,fr_cols)) {
                     frontend_active = 1;
                     init_fr_buffer();
@@ -779,7 +797,10 @@ int main(int argc, char *argv[])
               }
             }
             else {
-              keyboard_server(&act_state,&ch);
+              if (frontend_active == 3)
+                gui_frontend_receive(ch);
+              else
+                keyboard_server(&act_state,&ch);
             }
             kbd_res = 0;
           }

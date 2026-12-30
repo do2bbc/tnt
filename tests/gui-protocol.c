@@ -1,0 +1,124 @@
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "../src/tnt.h"
+
+int tnc_channels = 2;
+struct channel_stat *ch_stat;
+
+static char output[16384];
+static size_t output_length;
+static int connect_channel;
+static char connect_call[257];
+static int queue_channel;
+static char queue_code;
+static char queue_data[257];
+
+void
+write_frontend_packet(char *buffer, int length)
+{
+  assert(output_length + (size_t)length < sizeof(output));
+  memcpy(output + output_length, buffer, length);
+  output_length += length;
+}
+
+int
+queue_cmd_data(int channel, char code, int len, int flag, char *data)
+{
+  (void)flag;
+  queue_channel = channel;
+  queue_code = code;
+  assert((size_t)len < sizeof(queue_data));
+  memcpy(queue_data, data, len);
+  queue_data[len] = '\0';
+  return 0;
+}
+
+void
+cmd_xconnect_ext(int par1, int par2, int par3, int channel, int len,
+                 int mode, char *str)
+{
+  (void)par1;
+  (void)par2;
+  (void)par3;
+  (void)mode;
+  connect_channel = channel;
+  assert((size_t)len < sizeof(connect_call));
+  memcpy(connect_call, str, len);
+  connect_call[len] = '\0';
+}
+
+#include "../src/gui.c"
+
+static void
+reset_output(void)
+{
+  output_length = 0;
+  output[0] = '\0';
+}
+
+static void
+receive(const char *message)
+{
+  const char *position = message;
+
+  while (*position != '\0')
+    gui_frontend_receive(*position++);
+  gui_frontend_receive('\n');
+}
+
+int
+main(void)
+{
+  struct channel_stat channels[2] = {{0}};
+
+  ch_stat = channels;
+  strcpy(ch_stat[0].mycall, "DO2BBC");
+  strcpy(ch_stat[1].call, "DB0TNT");
+
+  gui_frontend_start();
+  assert(strstr(output, "\"type\":\"snapshot\"") != NULL);
+  assert(strstr(output, "\"id\":0,\"state\":\"disconnected\"") != NULL);
+  assert(strstr(output, "\"call\":\"DB0TNT\"") != NULL);
+
+  reset_output();
+  receive("{\"type\":\"snapshot\",\"id\":7}");
+  assert(strstr(output, "\"type\":\"snapshot\",\"id\":7") != NULL);
+
+  reset_output();
+  receive("{\"type\":\"connect\",\"id\":8,\"channel\":1,\"call\":\"DB0ABC\"}");
+  assert(connect_channel == 1);
+  assert(strcmp(connect_call, "DB0ABC") == 0);
+  assert(strstr(output, "\"id\":8,\"state\":\"accepted\"") != NULL);
+
+  reset_output();
+  receive("{\"type\":\"send\",\"id\":9,\"channel\":1,\"data\":\"hello\\\\r\"}");
+  assert(strstr(output, "\"message\":\"channel is not connected\"") != NULL);
+
+  ch_stat[1].conn_state = CS_CONN;
+  reset_output();
+  gui_frontend_tick();
+  assert(strstr(output, "\"type\":\"channel\"") != NULL);
+  assert(strstr(output, "\"state\":\"connected\"") != NULL);
+
+  reset_output();
+  receive("{\"type\":\"send\",\"id\":10,\"channel\":1,\"data\":\"hello\\\\r\"}");
+  assert(queue_channel == 1);
+  assert(queue_code == X_DATA);
+  assert(strcmp(queue_data, "hello\r") == 0);
+
+  reset_output();
+  receive("{\"type\":\"disconnect\",\"id\":11,\"channel\":1}");
+  assert(queue_channel == 1);
+  assert(queue_code == X_COMM);
+  assert(strcmp(queue_data, "D") == 0);
+
+  reset_output();
+  gui_channel_data(1, "\"line\"\r", 8);
+  assert(strstr(output, "\"data\":\"\\\"line\\\"\\r\"") != NULL);
+
+  gui_frontend_close();
+  puts("gui protocol ok");
+  return 0;
+}

@@ -235,7 +235,7 @@ endif()
 add_executable(tnt
   src/ax25dump.c src/ax25k.c src/backend.c src/bcast.c src/bcastadd.c src/boxlist.c
   src/codconv.c src/comp.c src/connect.c src/cookie.c src/crc.c src/display.c
-  src/file.c src/huffman.c src/iface.c src/init.c src/keyboard.c src/log.c
+  src/file.c src/gui.c src/huffman.c src/iface.c src/init.c src/keyboard.c src/log.c
   src/macro.c src/main.c src/monbox.c src/priv.c src/remote.c src/serial.c
   src/shell.c src/terminal.c src/window.c src/xmon.c src/yapp.c)
 add_executable(tntc src/tntc.c src/terminal.c)
@@ -276,6 +276,9 @@ if(TNT_NLS)
   add_custom_target(translations ALL DEPENDS ${catalogs})
 endif()
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
+  add_executable(tnt_gui_protocol_test tests/gui-protocol.c)
+  target_link_libraries(tnt_gui_protocol_test PRIVATE tnt_build_options)
+  add_test(NAME gui-protocol COMMAND tnt_gui_protocol_test)
   find_program(TNT_TEST_SHELL sh REQUIRED)
   set(TNT_RUNTIME_TESTS modern-c test-inp io terminal priv connect updates scrollback)
   if(TNT_SERIAL)

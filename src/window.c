@@ -12,6 +12,7 @@
 */
 
 #include "tnt.h"
+#include "gui.h"
 #include "terminal.h"
 
 extern char attc_normal;
@@ -457,7 +458,7 @@ static void queue_fr_buffer(char *buf, int len)
   }
 }
 
-static void write_frontend(char *buf, int len)
+static void write_frontend_packet_internal(char *buf, int len)
 {
   int res;
   
@@ -483,6 +484,18 @@ static void write_frontend(char *buf, int len)
     frontend_exit(0);
     break;
   }
+}
+
+void write_frontend_packet(char *buffer, int length)
+{
+  if (frontend_active != 3) return;
+  write_frontend_packet_internal(buffer, length);
+}
+
+static void write_frontend(char *buf, int len)
+{
+  if (frontend_active == 3) return;
+  write_frontend_packet_internal(buf, len);
 }
 
 static void phy_strout(char *str)
@@ -1179,7 +1192,9 @@ void beep(void)
 void frontend_exit(int deact)
 {
   int i;
-  
+
+  if (frontend_active == 3)
+    gui_frontend_close();
   for (i = 0; i < 5; i++) {
     if (real_info[i].win != NULL)
       real_info[i].win->real = -1;

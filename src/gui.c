@@ -1,0 +1,491 @@
+/* Structured frontend protocol for native TNT clients. */
+
+#include "tnt.h"
+#include "gui.h"
+
+#include <ctype.h>
+
+#define GUI_MAX_MESSAGE 4096
+
+extern int tnc_channels;
+extern struct channel_stat *ch_stat;
+extern int queue_cmd_data(int channel, char code, int len, int flag,
+                          char *data);
+extern void cmd_xconnect_ext(int par1, int par2, int par3, int channel,
+                             int len, int mode, char *str);
+extern void write_frontend_packet(char *buffer, int length);
+
+static char input_buffer[GUI_MAX_MESSAGE];
+static int input_length;
+static int last_connection_state[256];
+static char last_call[256][257];
+
+static int
+json_append(char *buffer, size_t capacity, size_t *length, const char *text)
+{
+  size_t text_length = strlen(text);
+
+  if (*length + text_length >= capacity)
+    return 0;
+  memcpy(buffer + *length, text, text_length + 1);
+  *length += text_length;
+  return 1;
+}
+
+static int
+json_append_string(char *buffer, size_t capacity, size_t *length,
+                   const char *text, int text_length)
+{
+  int i;
+
+  if (!json_append(buffer, capacity, length, "\""))
+    return 0;
+  if (text_length < 0)
+    text_length = strlen(text);
+  for (i = 0; i < text_length; i++) {
+    unsigned char ch = (unsigned char)text[i];
+    char escaped[7];
+    const char *value = NULL;
+
+    switch (ch) {
+    case '"':
+      value = "\\\"";
+      break;
+    case '\\':
+      value = "\\\\";
+      break;
+    case '\b':
+      value = "\\b";
+      break;
+    case '\f':
+      value = "\\f";
+      break;
+    case '\n':
+      value = "\\n";
+      break;
+    case '\r':
+      value = "\\r";
+      break;
+    case '\t':
+      value = "\\t";
+      break;
+    default:
+      if (ch < 0x20) {
+        snprintf(escaped, sizeof(escaped), "\\u%04x", ch);
+        value = escaped;
+      }
+      break;
+    }
+    if (value != NULL) {
+      if (!json_append(buffer, capacity, length, value))
+        return 0;
+    }
+    else {
+      if (*length + 1 >= capacity)
+        return 0;
+      buffer[(*length)++] = (char)ch;
+      buffer[*length] = '\0';
+    }
+  }
+  return json_append(buffer, capacity, length, "\"");
+}
+
+static int
+json_append_number(char *buffer, size_t capacity, size_t *length, long value)
+{
+  char number[32];
+
+  snprintf(number, sizeof(number), "%ld", value);
+  return json_append(buffer, capacity, length, number);
+}
+
+static void
+gui_send(const char *buffer)
+{
+  char newline[GUI_MAX_MESSAGE + 1];
+  size_t length = strlen(buffer);
+
+  if (length >= sizeof(newline))
+    return;
+  memcpy(newline, buffer, length);
+  newline[length++] = '\n';
+  newline[length] = '\0';
+  write_frontend_packet(newline, length);
+}
+
+static void
+gui_error(long id, const char *message)
+{
+  char response[1024];
+  size_t length = 0;
+
+  if (!json_append(response, sizeof(response), &length,
+                   "{\"type\":\"error\",\"id\":"))
+    return;
+  if (!json_append_number(response, sizeof(response), &length, id) ||
+      !json_append(response, sizeof(response), &length, ",\"message\":") ||
+      !json_append_string(response, sizeof(response), &length, message, -1) ||
+      !json_append(response, sizeof(response), &length, "}"))
+    return;
+  gui_send(response);
+}
+
+static const char *
+json_skip_space(const char *text)
+{
+  while (*text != '\0' && isspace((unsigned char)*text))
+    text++;
+  return text;
+}
+
+static const char *
+json_member_value(const char *json, const char *name)
+{
+  size_t name_length = strlen(name);
+  const char *position = json_skip_space(json);
+
+  if (*position++ != '{')
+    return NULL;
+  while (*position != '\0') {
+    position = json_skip_space(position);
+    if (*position == '}')
+      return NULL;
+    if (*position != '"' || strncmp(position + 1, name, name_length) != 0 ||
+        position[name_length + 1] != '"')
+      ;
+    else {
+      position += name_length + 2;
+      position = json_skip_space(position);
+      if (*position == ':')
+        return json_skip_space(position + 1);
+    }
+
+    while (*position != '\0') {
+      if (*position == '"' ) {
+        position++;
+        while (*position != '\0' && *position != '"') {
+          if (*position == '\\' && position[1] != '\0')
+            position++;
+          position++;
+        }
+      }
+      else if (*position == ',' || *position == '}') {
+        break;
+      }
+      position++;
+    }
+    if (*position == '}')
+      return NULL;
+    if (*position == ',')
+      position++;
+  }
+  return NULL;
+}
+
+static int
+json_get_integer(const char *json, const char *name, long *result)
+{
+  const char *value = json_member_value(json, name);
+  char *end;
+
+  if (value == NULL || *value == '"')
+    return 0;
+  *result = strtol(value, &end, 10);
+  return end != value;
+}
+
+static int
+json_hex_value(char ch)
+{
+  if (ch >= '0' && ch <= '9')
+    return ch - '0';
+  if (ch >= 'a' && ch <= 'f')
+    return ch - 'a' + 10;
+  if (ch >= 'A' && ch <= 'F')
+    return ch - 'A' + 10;
+  return -1;
+}
+
+static int
+json_get_string(const char *json, const char *name, char *result,
+                size_t capacity)
+{
+  const char *value = json_member_value(json, name);
+  size_t length = 0;
+
+  if (value == NULL || *value++ != '"')
+    return 0;
+  while (*value != '\0' && *value != '"') {
+    unsigned char ch = (unsigned char)*value++;
+
+    if (ch == '\\') {
+      ch = (unsigned char)*value++;
+      switch (ch) {
+      case 'b':
+        ch = '\b';
+        break;
+      case 'f':
+        ch = '\f';
+        break;
+      case 'n':
+        ch = '\n';
+        break;
+      case 'r':
+        ch = '\r';
+        break;
+      case 't':
+        ch = '\t';
+        break;
+      case 'u': {
+        int code = 0;
+        int i;
+
+        for (i = 0; i < 4; i++) {
+          int digit = json_hex_value(value[i]);
+
+          if (digit < 0)
+            return 0;
+          code = code * 16 + digit;
+        }
+        value += 4;
+        if (code > 0xff)
+          return 0;
+        ch = (unsigned char)code;
+        break;
+      }
+      case '"':
+      case '\\':
+      case '/':
+        break;
+      default:
+        return 0;
+      }
+    }
+    if (length + 1 >= capacity)
+      return 0;
+    result[length++] = (char)ch;
+  }
+  if (*value != '"')
+    return 0;
+  result[length] = '\0';
+  return 1;
+}
+
+static const char *
+connection_name(int state)
+{
+  switch (state) {
+  case CS_SETUP:
+    return "connecting";
+  case CS_CONN:
+    return "connected";
+  default:
+    return "disconnected";
+  }
+}
+
+static void
+gui_channel_response(char *response, size_t capacity, size_t *length,
+                     int channel)
+{
+  struct channel_stat *channel_data = &ch_stat[channel];
+
+  json_append(response, capacity, length, "{\"id\":");
+  json_append_number(response, capacity, length, channel);
+  json_append(response, capacity, length, ",\"state\":");
+  json_append_string(response, capacity, length,
+                     connection_name(channel_data->conn_state), -1);
+  json_append(response, capacity, length, ",\"call\":");
+  json_append_string(response, capacity, length, channel_data->call, -1);
+  json_append(response, capacity, length, ",\"mycall\":");
+  json_append_string(response, capacity, length, channel_data->mycall, -1);
+  json_append(response, capacity, length, ",\"received_frames\":");
+  json_append_number(response, capacity, length, channel_data->rcv_frms);
+  json_append(response, capacity, length, ",\"sent_frames\":");
+  json_append_number(response, capacity, length, channel_data->snd_frms);
+  json_append(response, capacity, length, "}");
+}
+
+static void
+gui_snapshot(long id)
+{
+  char response[GUI_MAX_MESSAGE];
+  size_t length = 0;
+  int channel;
+
+  json_append(response, sizeof(response), &length,
+              "{\"type\":\"snapshot\",\"id\":");
+  json_append_number(response, sizeof(response), &length, id);
+  json_append(response, sizeof(response), &length, ",\"protocol\":1,\"channels\":[");
+  for (channel = 0; channel < tnc_channels; channel++) {
+    if (channel > 0)
+      json_append(response, sizeof(response), &length, ",");
+    gui_channel_response(response, sizeof(response), &length, channel);
+  }
+  json_append(response, sizeof(response), &length, "]}");
+  gui_send(response);
+}
+
+static int
+gui_valid_channel(long channel)
+{
+  return channel >= 0 && channel < tnc_channels;
+}
+
+static void
+gui_result(long id, const char *state)
+{
+  char response[512];
+  size_t length = 0;
+
+  json_append(response, sizeof(response), &length, "{\"type\":\"result\",\"id\":");
+  json_append_number(response, sizeof(response), &length, id);
+  json_append(response, sizeof(response), &length, ",\"state\":");
+  json_append_string(response, sizeof(response), &length, state, -1);
+  json_append(response, sizeof(response), &length, "}");
+  gui_send(response);
+}
+
+static void
+gui_process_message(const char *message)
+{
+  char type[32];
+  char call[257];
+  char data[2048];
+  long id = 0;
+  long channel = 0;
+  long version = 0;
+  int result;
+
+  json_get_integer(message, "id", &id);
+  if (!json_get_string(message, "type", type, sizeof(type))) {
+    gui_error(id, "message requires a string type");
+    return;
+  }
+  if (strcmp(type, "hello") == 0) {
+    if (!json_get_integer(message, "version", &version) || version != 1) {
+      gui_error(id, "unsupported protocol version");
+      return;
+    }
+    gui_result(id, "ready");
+    gui_snapshot(0);
+    return;
+  }
+  if (strcmp(type, "snapshot") == 0) {
+    gui_snapshot(id);
+    return;
+  }
+  if (!json_get_integer(message, "channel", &channel) ||
+      !gui_valid_channel(channel)) {
+    gui_error(id, "invalid channel");
+    return;
+  }
+  if (strcmp(type, "connect") == 0) {
+    if (!json_get_string(message, "call", call, sizeof(call)) || call[0] == '\0') {
+      gui_error(id, "connect requires a call");
+      return;
+    }
+    cmd_xconnect_ext(0, 0, 0, channel, strlen(call), M_CMDSCRIPT, call);
+    gui_result(id, "accepted");
+    return;
+  }
+  if (strcmp(type, "disconnect") == 0) {
+    result = queue_cmd_data(channel, X_COMM, 1, M_CMDSCRIPT, "D");
+    gui_result(id, result == 0 ? "accepted" : "queue-error");
+    return;
+  }
+  if (strcmp(type, "send") == 0) {
+    if (!json_get_string(message, "data", data, sizeof(data))) {
+      gui_error(id, "send requires string data");
+      return;
+    }
+    if (ch_stat[channel].conn_state != CS_CONN) {
+      gui_error(id, "channel is not connected");
+      return;
+    }
+    result = queue_cmd_data(channel, X_DATA, strlen(data), 0, data);
+    gui_result(id, result == 0 ? "accepted" : "queue-error");
+    return;
+  }
+  gui_error(id, "unknown message type");
+}
+
+static void
+gui_channel_state(int channel)
+{
+  char event[1024];
+  size_t length = 0;
+
+  json_append(event, sizeof(event), &length, "{\"type\":\"channel\",\"channel\":");
+  gui_channel_response(event, sizeof(event), &length, channel);
+  json_append(event, sizeof(event), &length, "}");
+  gui_send(event);
+}
+
+void
+gui_frontend_start(void)
+{
+  int channel;
+
+  input_length = 0;
+  for (channel = 0; channel < tnc_channels && channel < 256; channel++) {
+    last_connection_state[channel] = ch_stat[channel].conn_state;
+    strcpy(last_call[channel], ch_stat[channel].call);
+  }
+  gui_snapshot(0);
+}
+
+void
+gui_frontend_close(void)
+{
+  input_length = 0;
+}
+
+void
+gui_frontend_receive(char ch)
+{
+  if (ch == '\n' || ch == '\r') {
+    if (input_length > 0) {
+      input_buffer[input_length] = '\0';
+      gui_process_message(input_buffer);
+      input_length = 0;
+    }
+    return;
+  }
+  if (input_length + 1 >= (int)sizeof(input_buffer)) {
+    input_length = 0;
+    gui_error(0, "message too large");
+    return;
+  }
+  input_buffer[input_length++] = ch;
+}
+
+void
+gui_frontend_tick(void)
+{
+  int channel;
+
+  for (channel = 0; channel < tnc_channels && channel < 256; channel++) {
+    if (last_connection_state[channel] != ch_stat[channel].conn_state ||
+        strcmp(last_call[channel], ch_stat[channel].call) != 0) {
+      gui_channel_state(channel);
+      last_connection_state[channel] = ch_stat[channel].conn_state;
+      strcpy(last_call[channel], ch_stat[channel].call);
+    }
+  }
+}
+
+void
+gui_channel_data(int channel, const char *data, int length)
+{
+  char event[GUI_MAX_MESSAGE];
+  size_t output_length = 0;
+
+  json_append(event, sizeof(event), &output_length,
+              "{\"type\":\"data\",\"channel\":");
+  json_append_number(event, sizeof(event), &output_length, channel);
+  json_append(event, sizeof(event), &output_length, ",\"data\":");
+  json_append_string(event, sizeof(event), &output_length, data, length);
+  json_append(event, sizeof(event), &output_length, "}");
+  gui_send(event);
+}
