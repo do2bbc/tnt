@@ -224,6 +224,11 @@ main(void)
   reset_output();
   gui_channel_data(1, "\"line\"\r", 8);
   assert(strstr(output, "\"data\":\"\\\"line\\\"\\r\"") != NULL);
+  assert(strstr(output, "\"role\":\"received\"") != NULL);
+
+  reset_output();
+  gui_channel_sent_data(1, "sent\r", 5);
+  assert(strstr(output, "\"role\":\"sent\"") != NULL);
 
   reset_output();
   gui_monitor_data("1: DB0TNT > DO2BBC", 18);

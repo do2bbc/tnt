@@ -581,8 +581,9 @@ gui_frontend_tick(void)
   }
 }
 
-void
-gui_channel_data(int channel, const char *data, int length)
+static void
+gui_channel_data_role(int channel, const char *data, int length,
+                      const char *role)
 {
   char event[GUI_MAX_MESSAGE];
   size_t output_length = 0;
@@ -592,8 +593,22 @@ gui_channel_data(int channel, const char *data, int length)
   json_append_number(event, sizeof(event), &output_length, channel);
   json_append(event, sizeof(event), &output_length, ",\"data\":");
   json_append_string(event, sizeof(event), &output_length, data, length);
+  json_append(event, sizeof(event), &output_length, ",\"role\":");
+  json_append_string(event, sizeof(event), &output_length, role, -1);
   json_append(event, sizeof(event), &output_length, "}");
   gui_send(event);
+}
+
+void
+gui_channel_data(int channel, const char *data, int length)
+{
+  gui_channel_data_role(channel, data, length, "received");
+}
+
+void
+gui_channel_sent_data(int channel, const char *data, int length)
+{
+  gui_channel_data_role(channel, data, length, "sent");
 }
 
 void

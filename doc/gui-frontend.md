@@ -57,12 +57,14 @@ After the handshake, TNT immediately emits a snapshot:
 ```
 
 Connection-state changes produce `channel` messages. Received traffic produces
-`data` messages, locally entered traffic produces `input` messages, and the
+`data` messages with a `role` of `received` or `sent`, locally entered traffic
+produces `input` messages, and the
 normal AX.25 monitor stream produces `monitor` messages:
 
 ```json
 {"type":"channel","channel":{"id":1,"state":"connected","call":"DB0ABC",...}}
-{"type":"data","channel":1,"data":"received text\r"}
+{"type":"data","channel":1,"data":"received text\r","role":"received"}
+{"type":"data","channel":1,"data":"locally sent text\r","role":"sent"}
 {"type":"input","channel":1,"data":"sent text\r"}
 {"type":"monitor","data":"1: DB0ABC > DB0XYZ ctl SABM"}
 ```

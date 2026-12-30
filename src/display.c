@@ -1469,6 +1469,7 @@ void rem_data_display(int channel, char *buffer)
   win_attrib(att_remote,&textwin[channel]);
   win_stringout(buffer,&textwin[channel],1);
   win_attrib(att_normal,&textwin[channel]);
+  gui_channel_sent_data(channel,buffer,strlen(buffer));
 }
 
 void rem_data_display_buf(int channel, char *buffer, int len)
@@ -1476,6 +1477,7 @@ void rem_data_display_buf(int channel, char *buffer, int len)
   win_attrib(att_remote,&textwin[channel]);
   win_textout_len(buffer,len,&textwin[channel],1);
   win_attrib(att_normal,&textwin[channel]);
+  gui_channel_sent_data(channel,buffer,len);
 }
 
 void rem_stat_display(int channel, char *buffer)
@@ -1801,8 +1803,13 @@ static void gui_replay_window(struct window *win, int channel, int input)
     line[output++] = CR;
     if (input)
       gui_input_data(channel, line, output);
-    else if (channel >= 0)
-      gui_channel_data(channel, line, output);
+    else if (channel >= 0) {
+      char attribute = source[used > 0 ? 0 : 0];
+      if (attribute == att_remote)
+        gui_channel_sent_data(channel, line, output);
+      else
+        gui_channel_data(channel, line, output);
+    }
     else
       gui_monitor_data(line, output);
   }
