@@ -1798,20 +1798,40 @@ static void gui_replay_window(struct window *win, int channel, int input)
       used--;
     if (used == 0)
       continue;
-    for (output = 0; output < used; output++)
-      line[output] = source[output * 2 + 1];
-    line[output++] = CR;
-    if (input)
+    if (input) {
+      for (output = 0; output < used; output++)
+        line[output] = source[output * 2 + 1];
+      line[output++] = CR;
       gui_input_data(channel, line, output);
-    else if (channel >= 0) {
-      char attribute = source[used > 0 ? 0 : 0];
-      if (attribute == att_remote)
-        gui_channel_sent_data(channel, line, output);
-      else
-        gui_channel_data(channel, line, output);
     }
-    else
+    else if (channel >= 0) {
+      int segment = 0;
+
+      while (segment < used) {
+        char attribute = source[segment * 2];
+        int begin = segment;
+        int segment_length;
+
+        while (segment < used &&
+               source[segment * 2] == attribute) {
+          line[segment - begin] = source[segment * 2 + 1];
+          segment++;
+        }
+        segment_length = segment - begin;
+        if (segment == used)
+          line[segment_length++] = CR;
+        if (attribute == att_remote)
+          gui_channel_sent_data(channel, line, segment_length);
+        else
+          gui_channel_data(channel, line, segment_length);
+      }
+    }
+    else {
+      for (output = 0; output < used; output++)
+        line[output] = source[output * 2 + 1];
+      line[output++] = CR;
       gui_monitor_data(line, output);
+    }
   }
 }
 
