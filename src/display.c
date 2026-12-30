@@ -1763,7 +1763,7 @@ void cmd_display(int flag, int channel, char *buffer, int cr)
 void moni_display2(char *buffer, int attrib)
 {
 
-  gui_monitor_data(buffer, strlen(buffer));
+  gui_monitor_data(buffer, strlen(buffer), "header");
   switch (attrib) {
     case 1: win_attrib(att_monitor,&monwin); break;
     case 2: win_attrib(att_monport1,&monwin); break;
@@ -1830,7 +1830,7 @@ static void gui_replay_window(struct window *win, int channel, int input)
       for (output = 0; output < used; output++)
         line[output] = source[output * 2 + 1];
       line[output++] = CR;
-      gui_monitor_data(line, output);
+      gui_monitor_data(line, output, "payload");
     }
   }
 }
@@ -1967,11 +1967,11 @@ void moni_display_len(int channel __attribute__((unused)), char *buffer)
     sprintf(bin_info, _("<%d byte binary data...>"), (*buffer + 1));
     win_textout_len(bin_info, strlen(bin_info), &monwin, 0);
     win_charout(CR, &monwin, 0);
-    gui_monitor_data(bin_info, strlen(bin_info));
+    gui_monitor_data(bin_info, strlen(bin_info), "payload");
   }
   else {
     win_textout(buffer,&monwin,0);
-    gui_monitor_data(buffer + 1, (unsigned char)*buffer + 1);
+    gui_monitor_data(buffer + 1, (unsigned char)*buffer + 1, "payload");
   }
   
   append_cr = 0;
@@ -1991,7 +1991,7 @@ void moni_display_len2(char *buffer, int len)
   buffer2 = (char *)malloc(len+1);
   *buffer2 = (char)(len - 1);
   memcpy(buffer2 + 1,buffer,len);
-  gui_monitor_data(buffer, len);
+  gui_monitor_data(buffer, len, "payload");
   win_textout(buffer2,&monwin,0);
   append_cr = 0;
   if (*(buffer + len - 1) != CR) {

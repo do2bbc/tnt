@@ -612,7 +612,7 @@ gui_channel_sent_data(int channel, const char *data, int length)
 }
 
 void
-gui_monitor_data(const char *data, int length)
+gui_monitor_data(const char *data, int length, const char *role)
 {
   char event[GUI_MAX_MESSAGE];
   char tagged[GUI_MAX_MESSAGE];
@@ -637,6 +637,8 @@ gui_monitor_data(const char *data, int length)
               "{\"type\":\"monitor\",\"data\":");
   json_append_string(event, sizeof(event), &output_length,
                      payload, payload_length);
+  json_append(event, sizeof(event), &output_length, ",\"role\":");
+  json_append_string(event, sizeof(event), &output_length, role, -1);
   json_append(event, sizeof(event), &output_length, "}");
   gui_send(event);
 }

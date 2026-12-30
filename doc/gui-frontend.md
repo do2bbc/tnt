@@ -66,7 +66,8 @@ normal AX.25 monitor stream produces `monitor` messages:
 {"type":"data","channel":1,"data":"received text\r","role":"received"}
 {"type":"data","channel":1,"data":"locally sent text\r","role":"sent"}
 {"type":"input","channel":1,"data":"sent text\r"}
-{"type":"monitor","data":"1: DB0ABC > DB0XYZ ctl SABM"}
+{"type":"monitor","data":"[CB] 1: DB0ABC > DB0XYZ ctl SABM","role":"header"}
+{"type":"monitor","data":"[CB] Frame payload","role":"payload"}
 ```
 
 The GUI should display a connected channel's remote call in the channel strip.
@@ -78,7 +79,9 @@ backscroll buffers for each channel and for the monitor.
 When TNT is in monitor mode, a native client should replace the channel input
 and output panes with the monitor stream and retain only the final status line.
 Every live monitor header and body is tagged with the backend that received it,
-for example `[CB]` or `[HAM]`, so multi-backend traffic remains attributable.
+for example `[CB]` or `[HAM]`, and with `role` set to `header` or `payload`.
+This preserves TNT's separate monitor colors while keeping multi-backend
+traffic attributable.
 
 `select` is the structured equivalent of pressing a channel key. `mode` switches
 the daemon into the traditional command or monitor view; `command` submits a

@@ -231,8 +231,9 @@ main(void)
   assert(strstr(output, "\"role\":\"sent\"") != NULL);
 
   reset_output();
-  gui_monitor_data("1: DB0TNT > DO2BBC", 18);
+  gui_monitor_data("1: DB0TNT > DO2BBC", 18, "header");
   assert(strstr(output, "\"type\":\"monitor\"") != NULL);
+  assert(strstr(output, "\"role\":\"header\"") != NULL);
   assert(strstr(output, "\"data\":\"[CB] 1: DB0TNT > DO2BBC\"") != NULL);
 
   reset_output();

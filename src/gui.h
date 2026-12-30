@@ -8,7 +8,7 @@ void gui_frontend_tick(void);
 void gui_channel_data(int channel, const char *data, int length);
 void gui_channel_sent_data(int channel, const char *data, int length);
 void gui_input_data(int channel, const char *data, int length);
-void gui_monitor_data(const char *data, int length);
+void gui_monitor_data(const char *data, int length, const char *role);
 void gui_replay_history(void);
 
 #endif
