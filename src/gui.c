@@ -9,6 +9,7 @@
 
 extern int tnc_channels;
 extern int act_channel;
+extern int act_mode;
 extern struct channel_stat *ch_stat;
 extern int queue_cmd_data(int channel, char code, int len, int flag,
                           char *data);
@@ -23,6 +24,8 @@ extern void gui_switch_backend(void);
 extern int act_state;
 extern int backend_enabled(void);
 extern const char *backend_channel_name(int channel);
+extern char backend_names[2][16];
+extern int backend_current(void);
 extern int input_linelen;
 extern void write_frontend_packet(char *buffer, int length);
 extern void gui_replay_history(void);
@@ -340,6 +343,10 @@ gui_snapshot(long id)
   }
   json_append(response, sizeof(response), &length, "],\"active_channel\":");
   json_append_number(response, sizeof(response), &length, act_channel);
+  json_append(response, sizeof(response), &length, ",\"mode\":");
+  json_append_string(response, sizeof(response), &length,
+                     act_mode == M_MONITOR ? "monitor" :
+                     act_mode == M_COMMAND ? "command" : "connect", -1);
   json_append(response, sizeof(response), &length, ",\"backend\":");
   json_append_string(response, sizeof(response), &length,
                      backend_enabled() ? backend_channel_name(act_channel) : "", -1);
@@ -416,27 +423,6 @@ gui_process_message(const char *message)
       gui_error(id, "mode requires a string");
       return;
     }
-    if (strcmp(type, "backend") == 0) {
-      if (!backend_enabled()) {
-        gui_error(id, "dual backend is not configured");
-        return;
-      }
-      gui_switch_backend();
-      gui_result(id, "switched");
-      gui_snapshot(0);
-      return;
-    }
-    if (strcmp(type, "command") == 0) {
-      char command[2048];
-
-      if (!json_get_string(message, "data", command, sizeof(command))) {
-        gui_error(id, "command requires string data");
-        return;
-      }
-      cmd_input(act_channel, M_COMMAND, command, strlen(command), 0);
-      gui_result(id, "accepted");
-      return;
-    }
     if (strcmp(mode, "monitor") == 0)
       sel_monitor();
     else if (strcmp(mode, "command") == 0)
@@ -446,6 +432,27 @@ gui_process_message(const char *message)
       return;
     }
     gui_result(id, "selected");
+    return;
+  }
+  if (strcmp(type, "backend") == 0) {
+    if (!backend_enabled()) {
+      gui_error(id, "dual backend is not configured");
+      return;
+    }
+    gui_switch_backend();
+    gui_result(id, "switched");
+    gui_snapshot(0);
+    return;
+  }
+  if (strcmp(type, "command") == 0) {
+    char command[2048];
+
+    if (!json_get_string(message, "data", command, sizeof(command))) {
+      gui_error(id, "command requires string data");
+      return;
+    }
+    cmd_input(act_channel, M_COMMAND, command, strlen(command), 0);
+    gui_result(id, "accepted");
     return;
   }
   if (!json_get_integer(message, "channel", &channel) ||
@@ -589,11 +596,28 @@ void
 gui_monitor_data(const char *data, int length)
 {
   char event[GUI_MAX_MESSAGE];
+  char tagged[GUI_MAX_MESSAGE];
   size_t output_length = 0;
+  const char *payload = data;
+  int payload_length = length;
+
+  tagged[0] = '\0';
+  if (backend_enabled() &&
+      strncmp(data, "[CB] ", 5) != 0 &&
+      strncmp(data, "[HAM] ", 6) != 0) {
+    int prefix_length = snprintf(tagged, sizeof(tagged), "[%s] ",
+                                 backend_names[backend_current()]);
+    if (prefix_length > 0 && prefix_length + length < (int)sizeof(tagged)) {
+      memcpy(tagged + prefix_length, data, length);
+      payload = tagged;
+      payload_length = prefix_length + length;
+    }
+  }
 
   json_append(event, sizeof(event), &output_length,
               "{\"type\":\"monitor\",\"data\":");
-  json_append_string(event, sizeof(event), &output_length, data, length);
+  json_append_string(event, sizeof(event), &output_length,
+                     payload, payload_length);
   json_append(event, sizeof(event), &output_length, "}");
   gui_send(event);
 }

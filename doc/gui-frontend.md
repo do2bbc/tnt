@@ -70,6 +70,11 @@ An unread channel uses uppercase until it is selected, matching TNT's
 before continuing with live events. Clients should therefore build independent
 backscroll buffers for each channel and for the monitor.
 
+When TNT is in monitor mode, a native client should replace the channel input
+and output panes with the monitor stream and retain only the final status line.
+Every live monitor header and body is tagged with the backend that received it,
+for example `[CB]` or `[HAM]`, so multi-backend traffic remains attributable.
+
 `select` is the structured equivalent of pressing a channel key. `mode` switches
 the daemon into the traditional command or monitor view; `command` submits a
 line to the existing TNT command parser. Requests receive either `result` or

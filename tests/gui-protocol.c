@@ -7,7 +7,9 @@
 int tnc_channels = 2;
 int act_channel = 1;
 int act_state = 1;
+int act_mode = M_CONNECT;
 int input_linelen = 80;
+char backend_names[2][16] = {"CB", "HAM"};
 static int replay_count;
 struct channel_stat *ch_stat;
 
@@ -42,6 +44,12 @@ backend_channel_name(int channel)
 {
   (void)channel;
   return "CB";
+}
+
+int
+backend_current(void)
+{
+  return 0;
 }
 
 void
@@ -220,6 +228,7 @@ main(void)
   reset_output();
   gui_monitor_data("1: DB0TNT > DO2BBC", 18);
   assert(strstr(output, "\"type\":\"monitor\"") != NULL);
+  assert(strstr(output, "\"data\":\"[CB] 1: DB0TNT > DO2BBC\"") != NULL);
 
   reset_output();
   gui_input_data(1, "VERSION\r", 8);
