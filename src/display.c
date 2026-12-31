@@ -109,6 +109,21 @@ extern int tnt_daemon;
 extern int write_pty(int channel, int len, char *str);
 extern int xconnect_active(int channel);
 extern void xm_pre_display(int screen, char *buffer, int cr);
+extern void gui_status_line(const char *kind, int channel, const char *line,
+                            int length, unsigned char attribute);
+extern int get_line_noconv(char *str, struct window *win);
+
+static void gui_replay_status_window(const char *kind, int channel,
+                                     struct window *win,
+                                     unsigned char attribute)
+{
+  char line[MAXCOLS + 2];
+  int length = get_line_noconv(line, win);
+
+  if (length > 0 && line[length - 1] == CR)
+    length--;
+  gui_status_line(kind, channel, line, length, attribute);
+}
 
 #ifdef DPBOXT
 extern int act_channel;
@@ -1093,6 +1108,7 @@ void statlin_update(void)
   tmpstr[COLS+1] = '\0';
 #endif
   win_stringout(tmpstr,&statlin,0);
+  gui_replay_status_window("global", -1, &statlin, att_statline);
   free(tmpstr);
 }
 
@@ -1313,6 +1329,8 @@ void stat_display_org(int channel)
     }
   }
   win_stringout(stat_str,&statwin[channel],0);
+  gui_replay_status_window("channel", channel, &statwin[channel],
+                           att_cstatline);
   free(stat_str);
 }
 
@@ -1422,6 +1440,8 @@ void stat_display_alt(int channel)
     
   }
   win_stringout(stat_str,&statwin[channel],0);
+  gui_replay_status_window("channel", channel, &statwin[channel],
+                           att_cstatline);
   free(stat_str);
 }
 
@@ -1845,6 +1865,10 @@ void gui_replay_history(void)
     gui_replay_window(&textwin[channel], channel, 0);
   }
   gui_replay_window(&monwin, -1, 0);
+  gui_replay_status_window("global", -1, &statlin, att_statline);
+  for (channel = 0; channel < tnc_channels; channel++)
+    gui_replay_status_window("channel", channel, &statwin[channel],
+                             att_cstatline);
 }
 
 int get_port(char *buffer)

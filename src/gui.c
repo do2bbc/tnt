@@ -360,6 +360,32 @@ gui_snapshot(long id)
   gui_send(response);
 }
 
+void
+gui_status_line(const char *kind, int channel, const char *line,
+                int length, unsigned char attribute)
+{
+  char event[GUI_MAX_MESSAGE];
+  size_t output_length = 0;
+
+  json_append(event, sizeof(event), &output_length,
+              "{\"type\":\"status\",\"kind\":");
+  json_append_string(event, sizeof(event), &output_length, kind, -1);
+  json_append(event, sizeof(event), &output_length, ",\"channel\":");
+  json_append_number(event, sizeof(event), &output_length, channel);
+  json_append(event, sizeof(event), &output_length, ",\"attribute\":");
+  json_append_number(event, sizeof(event), &output_length, attribute);
+  json_append(event, sizeof(event), &output_length, ",\"data\":");
+  json_append_string(event, sizeof(event), &output_length, line, length);
+  json_append(event, sizeof(event), &output_length, "}");
+  gui_send(event);
+}
+
+void
+gui_status_update(void)
+{
+  gui_replay_history();
+}
+
 static int
 gui_valid_channel(long channel)
 {

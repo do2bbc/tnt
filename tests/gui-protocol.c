@@ -231,6 +231,12 @@ main(void)
   assert(strstr(output, "\"role\":\"sent\"") != NULL);
 
   reset_output();
+  gui_status_line("channel", 1, "CB01 Stat:connected", 19, 0x4f);
+  assert(strstr(output, "\"type\":\"status\"") != NULL);
+  assert(strstr(output, "\"kind\":\"channel\"") != NULL);
+  assert(strstr(output, "\"attribute\":79") != NULL);
+
+  reset_output();
   gui_monitor_data("1: DB0TNT > DO2BBC", 18, "header");
   assert(strstr(output, "\"type\":\"monitor\"") != NULL);
   assert(strstr(output, "\"role\":\"header\"") != NULL);

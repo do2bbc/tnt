@@ -731,13 +731,23 @@ static int extcomp_active(int screen) { (void)screen; return 0; }
 void gui_switch_backend(void);
 static void sel_connect(int channel) { selected_channel = channel; }
 static void stat_display(int channel) { assert(channel == 0); }
+void gui_status_line(const char *kind, int channel, const char *line,
+                     int length, unsigned char attribute)
+{
+  (void)kind;
+  (void)channel;
+  (void)line;
+  (void)length;
+  (void)attribute;
+}
 static void strip_call_log(char *str, int channel)
 {
   assert(channel >= 0 && channel < tnc_channels);
   strcpy(str, channel % 10 == 3 ? "DBW4-15" : "DBW400");
 }
 EOF
-for signature in 'static void append_char(' 'static void append_spaces(' \
+for signature in 'static void gui_replay_status_window(' \
+                 'static void append_char(' 'static void append_spaces(' \
                  'static void append_limited(' 'void stat_display_org(' \
                  'void stat_display_alt(' 'void statlin_update(' \
                  'void statlin_mouse(' 'void gui_switch_backend('; do

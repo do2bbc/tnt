@@ -83,6 +83,15 @@ for example `[CB]` or `[HAM]`, and with `role` set to `header` or `payload`.
 This preserves TNT's separate monitor colors while keeping multi-backend
 traffic attributable.
 
+Status lines are not synthesized by a native client. TNT sends `status`
+messages containing the exact rendered `statwin[channel]` or global `statlin`
+text:
+
+```json
+{"type":"status","kind":"channel","channel":1,"attribute":79,"data":"CB01 Stat:..."}
+{"type":"status","kind":"global","channel":-1,"attribute":79,"data":"*C**01 ... [AFU]"}
+```
+
 `select` is the structured equivalent of pressing a channel key. `mode` switches
 the daemon into the traditional command or monitor view; `command` submits a
 line to the existing TNT command parser. Requests receive either `result` or
