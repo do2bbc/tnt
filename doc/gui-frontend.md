@@ -92,6 +92,16 @@ text:
 {"type":"status","kind":"global","channel":-1,"attribute":79,"data":"*C**01 ... [AFU]"}
 ```
 
+The `layout` event mirrors TNT's `LINES`/`COLS` allocation:
+
+```json
+{"type":"layout","rows":56,"cols":146,"input_lines":8,"output_lines":36,
+ "status_lines":1,"monitor_lines":10,"input_length":80}
+```
+
+Native frontends must preserve these row ratios instead of using fixed pane
+heights. TNT sends another layout event after terminal resize or reinitialization.
+
 `select` is the structured equivalent of pressing a channel key. `mode` switches
 the daemon into the traditional command or monitor view; `command` submits a
 line to the existing TNT command parser. Requests receive either `result` or

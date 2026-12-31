@@ -2250,6 +2250,7 @@ void resize_screen(void)
 #endif
   reinit_screen();
   statlin_update();
+  gui_layout_update();
 }
 
 void reinit_screen(void)
@@ -2430,6 +2431,7 @@ void sel_help(void)
   real_screen(help_layout);
   act_mode = M_HELP;
   statlin_update();
+  gui_layout_update();
 }
 
 #define BUFSIZE 512

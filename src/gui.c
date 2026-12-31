@@ -29,6 +29,11 @@ extern int backend_current(void);
 extern int input_linelen;
 extern void write_frontend_packet(char *buffer, int length);
 extern void gui_replay_history(void);
+extern int LINES;
+extern int COLS;
+extern int scr_divide;
+extern int lines_moncon;
+extern int input_linelen;
 
 static char input_buffer[GUI_MAX_MESSAGE];
 static int input_length;
@@ -386,6 +391,42 @@ gui_status_update(void)
   gui_replay_history();
 }
 
+void
+gui_layout_update(void)
+{
+  char event[1024];
+  size_t output_length = 0;
+  int monitor_lines = lines_moncon;
+  int divide = scr_divide;
+  int input_lines;
+  int output_lines;
+
+  if (monitor_lines > LINES - 10)
+    monitor_lines = LINES - 10;
+  if (divide < 2 || divide > 40 ||
+      (LINES - monitor_lines) / divide < 3)
+    divide = 3;
+  input_lines = (LINES - monitor_lines) / divide - 1;
+  output_lines =
+      (LINES - monitor_lines) - (LINES - monitor_lines) / divide - 1;
+
+  json_append(event, sizeof(event), &output_length,
+              "{\"type\":\"layout\",\"rows\":");
+  json_append_number(event, sizeof(event), &output_length, LINES);
+  json_append(event, sizeof(event), &output_length, ",\"cols\":");
+  json_append_number(event, sizeof(event), &output_length, COLS);
+  json_append(event, sizeof(event), &output_length, ",\"input_lines\":");
+  json_append_number(event, sizeof(event), &output_length, input_lines);
+  json_append(event, sizeof(event), &output_length, ",\"output_lines\":");
+  json_append_number(event, sizeof(event), &output_length, output_lines);
+  json_append(event, sizeof(event), &output_length, ",\"status_lines\":1,\"monitor_lines\":");
+  json_append_number(event, sizeof(event), &output_length, monitor_lines);
+  json_append(event, sizeof(event), &output_length, ",\"input_length\":");
+  json_append_number(event, sizeof(event), &output_length, input_linelen);
+  json_append(event, sizeof(event), &output_length, "}");
+  gui_send(event);
+}
+
 static int
 gui_valid_channel(long channel)
 {
@@ -563,6 +604,7 @@ gui_frontend_start(void)
   }
   gui_snapshot(0);
   gui_replay_history();
+  gui_layout_update();
 }
 
 void

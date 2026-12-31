@@ -9,6 +9,10 @@ int act_channel = 1;
 int act_state = 1;
 int act_mode = M_CONNECT;
 int input_linelen = 80;
+int LINES = 56;
+int COLS = 146;
+int scr_divide = 5;
+int lines_moncon = 10;
 char backend_names[2][16] = {"CB", "HAM"};
 static int replay_count;
 struct channel_stat *ch_stat;
@@ -160,6 +164,9 @@ main(void)
 
   gui_frontend_start();
   assert(replay_count == 1);
+  assert(strstr(output, "\"type\":\"layout\",\"rows\":56,\"cols\":146,"
+                "\"input_lines\":8,\"output_lines\":36,"
+                "\"status_lines\":1,\"monitor_lines\":10") != NULL);
   assert(strstr(output, "\"type\":\"snapshot\"") != NULL);
   assert(strstr(output, "\"id\":0,\"state\":\"disconnected\"") != NULL);
   assert(strstr(output, "\"call\":\"DB0TNT\"") != NULL);
